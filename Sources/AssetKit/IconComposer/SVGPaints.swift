@@ -882,14 +882,14 @@ enum SVGPaints {
         }
 
         /// Looks up the gradients in the order CoreSVG does.
-        private mutating func link(_ node: Node, seen: inout Set<ObjectIdentifier>) {
-            guard !SVGPaints.definitions.contains(node.name), seen.insert(ObjectIdentifier(node)).inserted else { return }
+        private mutating func link(_ node: Node, seen: inout Set<ObjectIdentifier>, depth: Int = 0) {
+            guard depth < SVGPaints.maximumDepth, !SVGPaints.definitions.contains(node.name), seen.insert(ObjectIdentifier(node)).inserted else { return }
             let own = attributes(node)
             for key in ["fill", "stroke"] {
                 if let server = server(own[key]) { link(gradient: server) }
             }
-            if node.name == "use", let target = target(of: node) { link(target, seen: &seen) }
-            for child in node.children { link(child, seen: &seen) }
+            if node.name == "use", let target = target(of: node) { link(target, seen: &seen, depth: depth + 1) }
+            for child in node.children { link(child, seen: &seen, depth: depth + 1) }
         }
 
         private mutating func link(gradient node: Node) {
@@ -947,11 +947,11 @@ enum SVGPaints {
         func colors(_ root: Node) -> [Color] {
             var out: [Color] = []
             var visited = 0
-            func collect(_ node: Node, _ parent: [String: String], _ changes: [String: String] = [:]) {
+            func collect(_ node: Node, _ parent: [String: String], _ changes: [String: String] = [:], depth: Int = 0) {
                 visited += 1
-                guard visited < SVGPaints.maximumCount else { return }
+                guard visited < SVGPaints.maximumCount, depth < SVGPaints.maximumDepth else { return }
                 if node.name == "use" {
-                    if let (target, changes) = resolve(node, changes) { collect(target, [:], changes) }
+                    if let (target, changes) = resolve(node, changes) { collect(target, [:], changes, depth: depth + 1) }
                     return
                 }
                 let own = attributes(node, changes).filter { ["fill", "stroke"].contains($0.key) }
@@ -968,7 +968,7 @@ enum SVGPaints {
                         }
                     }
                 } else if ["svg", "g", "symbol"].contains(node.name) {
-                    node.children.forEach { collect($0, paints) }
+                    node.children.forEach { collect($0, paints, depth: depth + 1) }
                 }
             }
             collect(root, ["fill": "black"])

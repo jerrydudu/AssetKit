@@ -493,6 +493,19 @@ struct SVGDrawingTests {
         #expect(throws: (any Error).self) { try C.loadSVG(Self.nested(depth)) }
     }
 
+    // Apple's actool crashes on both.
+    @Test("Uses that name each other in a circle don't stop what else there is")
+    func circleOfUses() throws {
+        let svg = Self.svg(##"<g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g><rect width="64" height="64" fill="#f80"/>"##)
+        #expect(try C.loadSVG(svg).pixels.allSatisfy { $0.a == 255 })
+    }
+
+    @Test("A long chain of uses is drawn or an error")
+    func chainOfUses() {
+        let uses = (0..<20_000).map { ##"<g id="u\##($0)"><use href="#u\##($0 + 1)"/></g>"## }.joined()
+        _ = try? C.loadSVG(Self.svg("<defs>\(uses)</defs>" + ##"<use href="#u0"/>"##))
+    }
+
     @Test("Elements nested less deeply are drawn", arguments: [10, 200])
     func nesting(_ depth: Int) throws {
         #expect(try C.loadSVG(Self.nested(depth)).pixels.allSatisfy { $0.a == 255 })
