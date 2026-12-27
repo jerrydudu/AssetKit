@@ -107,13 +107,16 @@ enum HEICSource {
     /// the symbol oracle's iOS 13 token is 5 in the same slot).
     static let heifDeploymentTargetToken: UInt16 = 2
 
-    static func renditions(bytes: Data, context: Context, decoder: any HEICDecoder) throws -> [Rendition] {
-        let png: Data
+    static func png(_ bytes: Data, asset: String, filename: String, decoder: any HEICDecoder) throws -> Data {
         do {
-            png = try decoder.decodeToPNG(heicData: bytes)
+            return try decoder.decodeToPNG(heicData: bytes)
         } catch {
-            throw XCAssetCompilerError.heicDecodeFailed(asset: context.assetName, filename: context.filename, underlying: String(describing: error))
+            throw XCAssetCompilerError.heicDecodeFailed(asset: asset, filename: filename, underlying: String(describing: error))
         }
+    }
+
+    static func renditions(bytes: Data, context: Context, decoder: any HEICDecoder) throws -> [Rendition] {
+        let png = try png(bytes, asset: context.assetName, filename: context.filename, decoder: decoder)
         var dims: (width: UInt32, height: UInt32) = (0, 0)
         do {
             dims = try pngDimensions(png)
