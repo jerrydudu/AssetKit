@@ -191,17 +191,28 @@ public enum IconComposerCompiler {
         return ""
     }
 
-    static func parseModel(_ json: [String: Any]) throws -> IconModel {
+    /// Where a layer or a group is: its position, else the last of its
+    /// position-specializations for the platform, for "square" icons (not
+    /// Apple Watch's) or for every icon (actool 27.3 probes). One of a single
+    /// appearance, which actool also reads, is left out.
+    static func position(_ node: [String: Any], platform: String) -> (scale: Double, translation: (Double, Double)) {
+        let entries = (node["position-specializations"] as? [[String: Any]] ?? []).filter { $0["appearance"] == nil }
+        let idioms: [String?] = platform == "macosx" ? ["macOS", "square", nil] : platform.hasPrefix("watch") ? ["watchOS", nil] : ["iOS", "square", nil]
+        let entry = idioms.lazy.compactMap { idiom in entries.last { $0["idiom"] as? String == idiom } }.first
+        let position = (node["position"] ?? entry?["value"]) as? [String: Any] ?? [:]
+        let translation = jsonDoubles(position["translation-in-points"])
+        return ((position["scale"] as? NSNumber)?.doubleValue ?? 1, (translation.first ?? 0, translation.count > 1 ? translation[1] : 0))
+    }
+
+    static func parseModel(_ json: [String: Any], platform: String = "iphoneos") throws -> IconModel {
         var groups: [Group] = []
         for group in json["groups"] as? [[String: Any]] ?? [] {
             guard group["hidden"] as? Bool != true else { continue }
-            let groupPosition = group["position"] as? [String: Any] ?? [:]
-            let groupTranslation = jsonDoubles(groupPosition["translation-in-points"])
+            let groupPosition = position(group, platform: platform)
             var layers: [Layer] = []
             for layer in group["layers"] as? [[String: Any]] ?? [] {
                 guard layer["hidden"] as? Bool != true else { continue }
-                let position = layer["position"] as? [String: Any] ?? [:]
-                let translation = jsonDoubles(position["translation-in-points"])
+                let position = position(layer, platform: platform)
                 var opacities = layer["opacity-specializations"] as? [[String: Any]] ?? []
                 if opacities.isEmpty, let opacity = layer["opacity"] {
                     opacities = [["value": opacity]]
@@ -218,8 +229,8 @@ public enum IconComposerCompiler {
                     imageName: plainImage ?? imageName(images),
                     darkImageName: plainImage ?? imageName(images, appearance: .dark),
                     tintedImageName: plainImage ?? imageName(images, appearance: .tinted),
-                    scale: (position["scale"] as? NSNumber)?.doubleValue ?? 1,
-                    translation: (translation.first ?? 0, translation.count > 1 ? translation[1] : 0),
+                    scale: position.scale,
+                    translation: position.translation,
                     fills: fills,
                     blends: blends,
                     opacities: opacities,
@@ -243,8 +254,8 @@ public enum IconComposerCompiler {
             }
             groups.append(Group(
                 layers: layers,
-                scale: (groupPosition["scale"] as? NSNumber)?.doubleValue ?? 1,
-                translation: (groupTranslation.first ?? 0, groupTranslation.count > 1 ? groupTranslation[1] : 0),
+                scale: groupPosition.scale,
+                translation: groupPosition.translation,
                 shadows: shadows,
                 blurs: blurs,
                 translucency: translucency,
@@ -631,17 +642,18 @@ public enum IconComposerCompiler {
 
     // MARK: - Compilation
 
-    static func compile(input: Input) throws -> Result {
+    static func compile(input: Input, heicDecoder: any HEICDecoder = HeifConvertDecoder()) throws -> Result {
         let jsonURL = input.directory.appendingPathComponent("icon.json")
         guard let json = try JSONSerialization.jsonObject(with: Data(contentsOf: jsonURL)) as? [String: Any] else {
             throw IconComposerError.corruptJSON
         }
-        let model = try parseModel(json)
+        let model = try parseModel(json, platform: input.platform)
         let assets = input.directory.appendingPathComponent("Assets")
 
         // Decode every referenced layer image once.
         var images: [String: LoadedImage] = [:]
         var svgSources: [String: Data] = [:]
+        var heicSources: [String: Data] = [:]
         let tintSources = Set(model.groups.flatMap(\.layers).compactMap { layer in
             resolveFill(layer.fills, appearance: .tinted) == nil ? layer.imageName(.tinted) : nil
         })
@@ -661,6 +673,9 @@ public enum IconComposerCompiler {
                         svgSources[imageName] = data
                         images[imageName] = try loadSVG(data, scale: scales[imageName] ?? 1, needsTint: tintSources.contains(imageName),
                                                         needsPixels: false)
+                    } else if ["heic", "heif"].contains(url.pathExtension.lowercased()) {
+                        heicSources[imageName] = data
+                        images[imageName] = try decodePNG(HEICSource.png(data, asset: input.name, filename: imageName, decoder: heicDecoder))
                     } else {
                         images[imageName] = try decodePNG(data)
                     }
@@ -777,10 +792,11 @@ public enum IconComposerCompiler {
                         format: .svg(preservesVector: true), sourceData: svg, renditionName: "image.svg"))))
             } else {
                 let image = images[imageName]!
+                let heic = heicSources[imageName]
                 var body = BitmapBody(
                     width: UInt32(image.width), height: UInt32(image.height),
                     pixelsBGRA: premultipliedBGRA(image), colorSpaceID: 1, kind: .image,
-                    renditionName: "image.png")
+                    renditionName: heic == nil ? "image.png" : "image.heic")
                 // actool 27.3 stores a bitmap whose pixels are all gray (R = G = B,
                 // opaque or not) as 8-bit gray + alpha in gray gamma 22 ('GA8 ',
                 // color space 2), a colored one as ARGB in sRGB.
@@ -792,6 +808,14 @@ public enum IconComposerCompiler {
                 imageRenditions.append(Rendition(
                     name: facet, idiom: .universal, scale: .x1, appearance: nil,
                     iconComposerSource: true, body: .bitmap(body)))
+                if let heic {
+                    // As for a HEIC in a catalog, actool 27.3 stores the file beside the decoded pixels.
+                    imageRenditions.append(Rendition(
+                        name: facet, idiom: .universal, scale: .x1, appearance: nil,
+                        iconComposerSource: true, deploymentTarget: HEICSource.heifDeploymentTargetToken,
+                        body: .preservedSource(PreservedSourceBody(
+                            format: .heif(width: body.width, height: body.height), sourceData: heic, renditionName: "image.heic"))))
+                }
             }
         }
 

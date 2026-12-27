@@ -203,7 +203,7 @@ public struct XCAssetCompiler: Sendable {
             // loose home-screen PNGs and partial plist.
             var iconComposer = iconComposer
             iconComposer.platform = platform
-            let compiled = try IconComposerCompiler.compile(input: iconComposer)
+            let compiled = try IconComposerCompiler.compile(input: iconComposer, heicDecoder: heicDecoder)
             renditions.append(contentsOf: compiled.renditions)
             appIconBundle = compiled.appIconBundle
         } else if let appIcon = loaded.appIcon(named: appIconName) {
@@ -290,7 +290,7 @@ public struct XCAssetCompiler: Sendable {
         for alternate in alternateIconComposers {
             var alternate = alternate
             alternate.platform = platform
-            let compiled = try IconComposerCompiler.compile(input: alternate)
+            let compiled = try IconComposerCompiler.compile(input: alternate, heicDecoder: heicDecoder)
             renditions.append(contentsOf: compiled.renditions)
             alternates.append(alternate.name)
         }

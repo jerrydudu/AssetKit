@@ -796,6 +796,54 @@ struct IconComposerFillTests {
         #expect(stops[try #require(expected["light"])]?.count == 1)
     }
 
+    /// x translations as actool 27.3 places the layer. "none" has no idiom.
+    @Test("A position for an idiom", arguments: [
+        ("none:100 macOS:400", 100.0, 400.0, 100.0), ("iOS:300 square:200 none:100", 300, 200, 100), ("none:100 square:200", 200, 200, 100),
+        ("macOS:400", 0, 400, 0), ("none:100 none:120", 120, 120, 120), ("plain:50 none:100 iOS:300", 50, 50, 50), ("none:100 watchOS:300", 100, 100, 300),
+    ])
+    func positions(_ entries: String, iOS: Double, macOS: Double, watchOS: Double) throws {
+        var node: [String: Any] = [:]
+        var specializations: [[String: Any]] = []
+        for entry in entries.split(separator: " ") {
+            let parts = entry.split(separator: ":"), value = ["translation-in-points": [try #require(Double(parts[1])), 0]]
+            switch parts[0] {
+            case "plain": node["position"] = value
+            case "none": specializations.append(["value": value])
+            default: specializations.append(["idiom": String(parts[0]), "value": value])
+            }
+        }
+        node["position-specializations"] = specializations
+        for (platform, x) in [("iphonesimulator", iOS), ("macosx", macOS), ("watchsimulator", watchOS)] {
+            #expect(C.position(node, platform: platform).translation.0 == x)
+        }
+    }
+
+    /// actool 27.3 stores a HEIC layer (alienator88/Viz) as its pixels and as the file, both named image.heic.
+    @Test("A HEIC layer is stored as pixels and as the file")
+    func heicLayer() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("heic-layer-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("Assets"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = Data("a HEIC".utf8)
+        try file.write(to: folder.appendingPathComponent("Assets/shape.heic"))
+        let icon: [String: Any] = ["groups": [["layers": [["image-name": "shape.heic", "name": "shape"]]]]]
+        try JSONSerialization.data(withJSONObject: icon).write(to: folder.appendingPathComponent("icon.json"))
+        let decoder = StubHEICDecoder(fill: (255, 0, 0, 255), dimensions: (4, 2))
+        let result = try C.compile(input: .init(name: "AppIcon", directory: folder, idioms: ["iphone"]), heicDecoder: decoder)
+        #expect(decoder.callsRecorded == [file.count])
+        var stored = [String]()
+        for rendition in result.renditions where rendition.name == "AppIcon_Assets/shape" {
+            switch rendition.body {
+            case .bitmap(let body): stored.append("\(body.renditionName) \(body.width)x\(body.height)")
+            case .preservedSource(let body):
+                #expect(body.sourceData == file && rendition.deploymentTarget == HEICSource.heifDeploymentTargetToken)
+                stored.append(body.renditionName)
+            default: break
+            }
+        }
+        #expect(stored == ["image.heic 4x2", "image.heic"])
+    }
+
     /// Fixtures/IconFill/AutomaticGradient.icon compiled for iphoneos: each
     /// stack's background is a one-stop named gradient with the source color
     /// of its appearance (Apple: light and tinted Gradient-1 = Color-2,
