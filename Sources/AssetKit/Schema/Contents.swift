@@ -177,7 +177,26 @@ struct ImageSetContents: Codable, Sendable {
         }
     }
 
+    struct Resizing: Codable, Sendable {
+        struct Insets: Codable, Sendable {
+            var top, left, bottom, right: UInt32?
+        }
+        struct Center: Codable, Sendable {
+            var width, height: UInt32?
+            var mode: String?
+        }
+        var mode: String?
+        var insets: Insets?
+        var center: Center?
+
+        enum CodingKeys: String, CodingKey {
+            case mode, center
+            case insets = "cap-insets"
+        }
+    }
+
     struct Image: Codable, Sendable {
+        var resizing: Resizing?
         var idiom: Idiom
         var scale: Scale?
         var filename: String?
@@ -187,7 +206,7 @@ struct ImageSetContents: Codable, Sendable {
         var languageDirection: String?
 
         enum CodingKeys: String, CodingKey {
-            case idiom, scale, filename, appearances
+            case resizing, idiom, scale, filename, appearances
             case displayGamut = "display-gamut"
             case languageDirection = "language-direction"
         }
