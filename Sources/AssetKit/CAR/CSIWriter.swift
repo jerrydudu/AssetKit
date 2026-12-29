@@ -203,6 +203,7 @@ enum CSIWriter {
             .sliceScale,
             .bitmapFlag,
             .glyphMetrics(
+                templateVersion: body.templateVersion,
                 pointSize: 17,
                 baseline: body.baseline,
                 capline: body.capline,

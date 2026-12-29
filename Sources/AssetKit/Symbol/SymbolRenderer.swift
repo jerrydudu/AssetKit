@@ -134,6 +134,7 @@ enum SymbolRenderer {
                 glyphWeight: layer.weight,
                 glyphSize: UInt16(layer.sizeClass),
                 layerFlags: layer.layerFlags,
+                templateVersion: layer.templateVersion,
                 identifier: identifier,
                 baseline: baseline,
                 capline: capline,

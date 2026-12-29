@@ -52,6 +52,7 @@ enum TVLEntry {
     /// margin, left margin, right margin at that size. `sizes` carries the
     /// (cachedIndex, pointSize) pairs — present only on the Medium vector.
     case glyphMetrics(
+        templateVersion: Float,
         pointSize: UInt32,
         baseline: Float,
         capline: Float,
@@ -128,14 +129,14 @@ enum TVLEntry {
             }
             w.writeLE(UInt16(0))
             w.writeLE(UInt16(0))
-        case .glyphMetrics(let pointSize, let baseline, let capline, let left, let right, let sizes):
+        case .glyphMetrics(let templateVersion, let pointSize, let baseline, let capline, let left, let right, let sizes):
             w.writeLE(UInt32(1018))
             var value = ByteWriter()
             value.writeLE(UInt32(3))
             value.writeLE(pointSize)
             value.writeLE(baseline.bitPattern)
             value.writeLE(capline.bitPattern)
-            value.writeLE(Float(0).bitPattern)
+            value.writeLE(templateVersion.bitPattern)
             value.writeLE(left.bitPattern)
             value.writeLE(right.bitPattern)
             value.writeLE(left.bitPattern)

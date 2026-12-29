@@ -68,6 +68,7 @@ public enum SymbolTemplate {
         /// list. Layers of one size class differ only by this token.
         var weight: UInt16
         var style: String = ""
+        var templateVersion: Float = 0
         var layerFlags: UInt32 {
             (style.contains(".multicolor-") ? 1 : 0) | (style.contains(".hierarchical-") ? 2 : 0)
         }
@@ -140,6 +141,7 @@ public enum SymbolTemplate {
                 sizeClass: sizeClass,
                 weight: weight,
                 style: delegate.layerStyle,
+                templateVersion: delegate.templateVersion,
                 children: node.children,
                 translation: node.translation ?? (0, 0),
                 linear: node.linear
@@ -214,9 +216,17 @@ public enum SymbolTemplate {
         }
 
         private var inStyle = false
+        private var versionText = ""
+        var templateVersion: Float {
+            let text = versionText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard text.hasPrefix("Template v."), let value = Float(text.dropFirst("Template v.".count)),
+                  value.isFinite, value > 0 else { return 0 }
+            return value
+        }
 
         func parser(_ parser: XMLParser, foundCharacters string: String) {
             if inStyle { styleText += string }
+            if stack.contains(where: { $0.id == "template-version" }) { versionText += string }
         }
 
         /// Half the stroke width a class rule gives (0 without a stroke)
