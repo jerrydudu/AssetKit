@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg"><style>.monochrome-0 { fill:#000000; opacity:1; }
+.multicolor-0:custom { fill:#000000; opacity:1; }
+.hierarchical-0:primary { fill:#000000; opacity:1; }
+.monochrome-1 { fill:#000010; opacity:1; }
+.multicolor-1:custom { fill:#000010; opacity:1; }
+.hierarchical-1:secondary { fill:#000010; opacity:1; }
+</style><g id="Notes"><text id="template-version">Template v.3.0</text></g><g id="Guides"><line id="left-margin-Regular-M" x1="0" x2="0" y1="0" y2="100"/><line id="right-margin-Regular-M" x1="100" x2="100" y1="0" y2="100"/><line id="Baseline-M" x1="0" x2="100" y1="100" y2="100"/><line id="Capline-M" x1="0" x2="100" y1="30" y2="30"/><line id="Baseline-S" x1="0" x2="100" y1="200" y2="200"/><line id="Baseline-L" x1="0" x2="100" y1="300" y2="300"/><line id="Capline-S" x1="0" x2="100" y1="130" y2="130"/><line id="Capline-L" x1="0" x2="100" y1="230" y2="230"/></g><g id="Symbols"><g id="Regular-M"><path class="monochrome-0 multicolor-0:custom hierarchical-0:primary" d="M0 -60 h10 v40 h-10 Z"/><path class="monochrome-1 multicolor-1:custom hierarchical-1:secondary" d="M20 -60 h10 v40 h-10 Z"/></g></g></svg>

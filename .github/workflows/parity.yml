@@ -5,38 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  model:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: jerrydudu/x86sim
-          ref: 2a1105ad17c99939fee2b583168d6afcc7639dcc
-          path: compiler
-          persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            compiler/tools/launcher/target
-          key: rust-parity-${{ hashFiles('compiler/tools/launcher/Cargo.lock') }}
-      - run: |
-          cd compiler/tools/launcher
-          echo 'fn main(){std::process::exit(x86sim_core::dev::momc::main(&std::env::args().skip(1).collect::<Vec<_>>()));}' > core/src/bin/testmodel.rs
-          cargo test -p x86sim-core --locked --lib dev::momc::
-          cargo run -p x86sim-core --locked --bin testmodel -- "$GITHUB_WORKSPACE/validation/Example.xcdatamodel" "$GITHUB_WORKSPACE/validation"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: model
-          path: validation/*.momd/
-          if-no-files-found: error
-          retention-days: 2
   swift:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -50,4 +18,18 @@ jobs:
           ref: fix/${{ matrix.branch }}
           persist-credentials: false
       - run: docker build . -t assetkit
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+          sparse-checkout: validation
+          persist-credentials: false
+      - run: cp -R harness/validation . && cp validation/Parity.swift Tests/AssetKitTests/
       - run: docker run --rm -v "$PWD:/work" -w /work assetkit swift test -j 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.branch }}
+          path: validation/probe.car
+          if-no-files-found: error
+          retention-days: 2
