@@ -41,3 +41,20 @@ func ninePartImage() throws {
     #expect(image.ninePart == nil)
     #expect(image.pixelsBGRA == pixels)
 }
+
+@Test("Resizing numbers that can't be read leave the image unsliced", arguments: ["2.5", "-1", "\"3\""])
+func unreadableResizing(_ top: String) throws {
+    let json = """
+    {"images":[{"idiom":"universal","filename":"panel.png","resizing":{
+      "mode":"9-part","cap-insets":{"top":\(top),"left":3,"bottom":4,"right":2},
+      "center":{"width":1,"height":1,"mode":"stretch"}}},
+      {"idiom":"universal","filename":"other.png","resizing":"9-part"}]}
+    """
+    let set = try JSONDecoder().decode(ImageSetContents.self, from: Data(json.utf8))
+    #expect(set.images.count == 2)
+    var image = BitmapBody(width: 10, height: 12, pixelsBGRA: [UInt8](repeating: 255, count: 240), colorSpaceID: 2,
+                           kind: .image, pixelFormat: .gray8, renditionName: "panel.png")
+    image.applyNinePart(try #require(set.images.first?.resizing))
+    #expect(image.ninePart == nil)
+    #expect(image.width == 10)
+}

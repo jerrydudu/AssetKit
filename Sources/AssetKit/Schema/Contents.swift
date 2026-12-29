@@ -193,6 +193,15 @@ struct ImageSetContents: Codable, Sendable {
             case mode, center
             case insets = "cap-insets"
         }
+
+        /// Never throws: a part that can't be read (a fractional or negative
+        /// number, another type) is left out, and the image compiles unsliced.
+        init(from decoder: any Decoder) {
+            guard let values = try? decoder.container(keyedBy: CodingKeys.self) else { return }
+            mode = try? values.decode(String.self, forKey: .mode)
+            insets = try? values.decode(Insets.self, forKey: .insets)
+            center = try? values.decode(Center.self, forKey: .center)
+        }
     }
 
     struct Image: Codable, Sendable {
