@@ -1,35 +1,37 @@
-name: Verify compiler changes
+name: Verify actool dependency update
 on:
   push:
     branches: [verify/linux-dec29]
 permissions:
   contents: read
 jobs:
-  swift:
+  compile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
-      fail-fast: false
       matrix:
-        branch: [nine-part, symbol-layer-styles, svg-fill-quantization]
+        revision: [7680e136cd6b7ed892260dd028958db064de8972, 475eda68ed0935c0e71f8c09bca97422cef0dd64]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: fix/${{ matrix.branch }}
           persist-credentials: false
-      - run: docker build . -t assetkit
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
-          path: harness
-          sparse-checkout: validation
+          repository: jerrydudu/x86sim
+          ref: ${{ matrix.revision }}
+          path: compiler
+          sparse-checkout: tools/dev/actool
           persist-credentials: false
-      - run: cp -R harness/validation . && cp validation/Parity.swift Tests/AssetKitTests/
-      - run: docker run --rm -v "$PWD:/work" -w /work assetkit swift test -j 4
+      - run: docker build . -t probe
+      - run: |
+          mkdir out
+          docker run --rm -v "$PWD:/work" -w /work/compiler/tools/dev/actool probe bash -ec '
+            swift build --force-resolved-versions -j 4 --product actool
+            .build/debug/actool --compile /work/out --platform iphoneos --minimum-deployment-target 15.0 --target-device iphone /work/validation/Synthetic.xcassets
+            test -s /work/out/Assets.car'
+          git -C compiler diff --exit-code -- tools/dev/actool/Package.resolved
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: ${{ matrix.branch }}
-          path: validation/probe.car
-          if-no-files-found: error
+          name: car-${{ matrix.revision }}
+          path: out/Assets.car
           retention-days: 2
