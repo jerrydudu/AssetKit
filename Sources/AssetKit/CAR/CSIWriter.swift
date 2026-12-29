@@ -212,7 +212,7 @@ enum CSIWriter {
                     pairs.map { (index: $0.index, pointSize: $0.pointSize) }
                 }
             ),
-            .glyphSizes,
+            .glyphSizes(flags: body.layerFlags),
         ])
         let envelope = DWAREnvelope.encode(flags: 1, payload: LZFSE.encode([UInt8](body.svg)))
         let header = CSIHeader.encode(

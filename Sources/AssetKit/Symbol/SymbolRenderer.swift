@@ -133,6 +133,7 @@ enum SymbolRenderer {
             let vector = SymbolVectorBody(
                 glyphWeight: layer.weight,
                 glyphSize: UInt16(layer.sizeClass),
+                layerFlags: layer.layerFlags,
                 identifier: identifier,
                 baseline: baseline,
                 capline: capline,
